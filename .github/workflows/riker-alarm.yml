@@ -1,0 +1,48 @@
+# Riker off-mini alarm (Red R2). Fails, so GitHub emails the repo owner, when the Mac mini's heartbeat is older than
+# 10 minutes or one of Scott's texts has waited more than 15 minutes for an answer. Reads two repo SECRETS the mini
+# writes (alarm-github-3 N1: never repo variables, because GitHub prints a step's env block, values filled in, at the top of
+# the public run log; secrets are masked as ***). The repo is public, so its run logs are public: the log prints NO
+# numbers at all (no ages, no times, nothing derived from the values). Pass prints exactly "ok"; a failure prints only
+# which check failed ("ALARM: heartbeat stale" and/or "ALARM: a text is waiting").
+name: riker-alarm
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: riker-alarm
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check heartbeat and unanswered texts
+        env:
+          HEARTBEAT: ${{ secrets.RIKER_HEARTBEAT }}
+          OLDEST: ${{ secrets.RIKER_OLDEST_UNANSWERED }}
+          MAX_BEAT_AGE: "600"
+          MAX_WAIT: "900"
+        run: |
+          now=$(date +%s)
+          beat_bad=0
+          text_bad=0
+          # Only plain numbers of 1-12 digits with no leading zero reach the arithmetic (no shell error can echo them).
+          case "$HEARTBEAT" in
+            ''|0*|*[!0-9]*|?????????????*) beat_bad=1 ;;
+            *) [ $(( now - HEARTBEAT )) -gt "$MAX_BEAT_AGE" ] && beat_bad=1 ;;
+          esac
+          case "$OLDEST" in
+            ''|0) ;;
+            0*|*[!0-9]*|?????????????*) text_bad=1 ;;
+            *) [ $(( now - OLDEST )) -gt "$MAX_WAIT" ] && text_bad=1 ;;
+          esac
+          if [ "$beat_bad" = 1 ]; then echo "::error::ALARM: heartbeat stale"; fi
+          if [ "$text_bad" = 1 ]; then echo "::error::ALARM: a text is waiting"; fi
+          if [ "$beat_bad" = 1 ] || [ "$text_bad" = 1 ]; then exit 1; fi
+          echo "ok"
