@@ -5,6 +5,7 @@
 # numbers at all (no ages, no times, nothing derived from the values). Pass prints exactly "ok"; a failure prints only
 # which check failed ("ALARM: heartbeat stale" and/or "ALARM: a text is waiting").
 name: riker-alarm
+# schedule re-registered 2026-11-28 21:27 ET (cron had not fired since setup)
 
 on:
   schedule:
